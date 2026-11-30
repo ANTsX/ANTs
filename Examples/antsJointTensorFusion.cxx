@@ -443,10 +443,7 @@ antsJointTensorFusion(itk::ants::CommandLineParser * parser)
   }
   catch (const itk::ExceptionObject & e)
   {
-    if (verbose)
-    {
-      std::cerr << "Exception caught: " << e << std::endl;
-    }
+    std::cerr << "Exception caught: " << e << std::endl;
     return EXIT_FAILURE;
   }
 

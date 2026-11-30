@@ -1021,10 +1021,7 @@ AtroposSegmentation(itk::ants::CommandLineParser * parser)
   }
   catch (const itk::ExceptionObject & exp)
   {
-    if (verbose)
-    {
-      std::cerr << exp << std::endl;
-    }
+    std::cerr << exp << std::endl;
     return EXIT_FAILURE;
   }
 

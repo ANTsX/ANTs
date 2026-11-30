@@ -1017,20 +1017,14 @@ antsApplyTransforms(itk::ants::CommandLineParser::Pointer & parser, unsigned int
         }
         catch (const itk::ExceptionObject & err)
         {
-          if (verbose)
-          {
-            std::cerr << "Caught an ITK exception: " << std::endl;
-            std::cerr << err << " " << __FILE__ << " " << __LINE__ << std::endl;
-          }
+          std::cerr << "Caught an ITK exception: " << std::endl;
+          std::cerr << err << " " << __FILE__ << " " << __LINE__ << std::endl;
           return EXIT_FAILURE;
           // throw &err;
         }
         catch (...)
         {
-          if (verbose)
-          {
-            std::cerr << "Error while writing in image: " << outputFileName << std::endl;
-          }
+          std::cerr << "Error while writing in image: " << outputFileName << std::endl;
           return EXIT_FAILURE;
           // throw;
         }

@@ -147,9 +147,19 @@ N3BiasFieldCorrection(int argc, char * argv[])
   {
     correcter->Update();
   }
+  catch (const itk::ExceptionObject & e)
+  {
+    std::cerr << "Exception caught: " << e << std::endl;
+    return EXIT_FAILURE;
+  }
+  catch (const std::exception & e)
+  {
+    std::cerr << "Exception caught: " << e.what() << std::endl;
+    return EXIT_FAILURE;
+  }
   catch (...)
   {
-    std::cout << "Exception caught." << std::endl;
+    std::cerr << "Unknown exception caught." << std::endl;
     return EXIT_FAILURE;
   }
 
@@ -552,10 +562,7 @@ N3(itk::ants::CommandLineParser * parser)
   }
   catch (const itk::ExceptionObject & e)
   {
-    if (verbose)
-    {
-      std::cerr << "Exception caught: " << e << std::endl;
-    }
+    std::cerr << "Exception caught: " << e << std::endl;
     return EXIT_FAILURE;
   }
 
