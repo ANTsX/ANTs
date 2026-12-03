@@ -2,7 +2,7 @@
 #include "antsNearestRotation.h"
 #include "antsCommandIterationUpdate.h"
 #include "antsCommandLineParser.h"
-#include "antsUtilities.h"g
+#include "antsUtilities.h"
 #include "ReadWriteData.h"
 
 #include "itkAffineTransform.h"
