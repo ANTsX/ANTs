@@ -2,7 +2,7 @@
 #include "antsNearestRotation.h"
 #include "antsCommandIterationUpdate.h"
 #include "antsCommandLineParser.h"
-#include "antsUtilities.h"
+#include "antsUtilities.h"g
 #include "ReadWriteData.h"
 
 #include "itkAffineTransform.h"
@@ -535,6 +535,8 @@ GetTransformFromFeatureMatching(typename TImage::Pointer fixedImage,
   //
   /////////////////////////////////////////////////////////////////
 
+  // distanceRatios(i, j) is the squared distance between blobs i and j in the fixed image over the same
+  // distance in the moving image. A rigid motion keeps it at 1.
   vnl_matrix<RealType> distanceRatios(blobPairs.size(), blobPairs.size(), 0.0);
   for (unsigned int i = 0; i < blobPairs.size(); i++)
   {
@@ -544,7 +546,7 @@ GetTransformFromFeatureMatching(typename TImage::Pointer fixedImage,
     PointType movingPoint(0.0);
     movingImage->TransformIndexToPhysicalPoint(blobPairs[i].second->GetCenter(), movingPoint);
 
-    for (unsigned int j = 0; j < blobPairs.size(); j++)
+    for (unsigned int j = i + 1; j < blobPairs.size(); j++)
     {
       PointType fixedNeighborPoint(0.0);
       fixedImage->TransformIndexToPhysicalPoint(blobPairs[j].first->GetCenter(), fixedNeighborPoint);
@@ -552,8 +554,12 @@ GetTransformFromFeatureMatching(typename TImage::Pointer fixedImage,
       PointType movingNeighborPoint(0.0);
       movingImage->TransformIndexToPhysicalPoint(blobPairs[j].second->GetCenter(), movingNeighborPoint);
 
-      distanceRatios(i, j) = distanceRatios(j, i) = fixedNeighborPoint.SquaredEuclideanDistanceTo(movingNeighborPoint) /
-                                                    fixedPoint.SquaredEuclideanDistanceTo(movingPoint);
+      const auto movingDistance = movingPoint.SquaredEuclideanDistanceTo(movingNeighborPoint);
+      if (movingDistance > 0)
+      {
+        distanceRatios(i, j) = distanceRatios(j, i) =
+          static_cast<RealType>(fixedPoint.SquaredEuclideanDistanceTo(fixedNeighborPoint) / movingDistance);
+      }
     }
   }
 
@@ -601,12 +607,30 @@ GetTransformFromFeatureMatching(typename TImage::Pointer fixedImage,
   //
   /////////////////////////////////////////////////////////////////
 
+  // An affine transform needs ImageDimension + 1 landmarks; fewer gives no transform or a degenerate one.
+  constexpr unsigned int minimumNumberOfLandmarks = ImageType::ImageDimension + 1;
+  if (fixedLandmarks.size() < minimumNumberOfLandmarks)
+  {
+    std::cerr << "Blob matching found " << fixedLandmarks.size() << " landmark pairs; at least "
+              << minimumNumberOfLandmarks << " are needed. Try more blobs or align the principal axes (-p)."
+              << std::endl;
+    return nullptr;
+  }
+
   typename TransformInitializerType::Pointer transformInitializer = TransformInitializerType::New();
   transformInitializer->SetFixedLandmarks(fixedLandmarks);
   transformInitializer->SetMovingLandmarks(movingLandmarks);
 
   transformInitializer->SetTransform(transform);
-  transformInitializer->InitializeTransform();
+  try
+  {
+    transformInitializer->InitializeTransform();
+  }
+  catch (const itk::ExceptionObject & e)
+  {
+    std::cerr << "Cannot compute a transform from the blob landmarks: " << e.GetDescription() << std::endl;
+    return nullptr;
+  }
 
   return transform;
 }
@@ -773,6 +797,23 @@ antsAI(itk::ants::CommandLineParser * parser)
     }
   }
 
+  // Angles 0, +-searchFactor, +-2 searchFactor, ... up to pi * arcFraction, so that the search always includes
+  // the initial rotation and is symmetric about it. The grid used to start at -pi * arcFraction, which missed
+  // the angle 0 unless pi * arcFraction was a multiple of searchFactor.
+  // A search factor or arc fraction that is not positive gives only the angle 0.
+  std::vector<RealType> searchAngles;
+  {
+    int numberOfStepsPerSide = 0;
+    if (searchFactor > 0.0 && arcFraction > 0.0)
+    {
+      numberOfStepsPerSide = static_cast<int>(std::floor(itk::Math::pi * arcFraction / searchFactor + 1.0e-6));
+    }
+    for (int step = -numberOfStepsPerSide; step <= numberOfStepsPerSide; step++)
+    {
+      searchAngles.push_back(step * searchFactor);
+    }
+  }
+
   std::vector<RealType> translationSearchGrid;
 
   RealType translationSearchStepSize = 25.0;
@@ -786,13 +827,47 @@ antsAI(itk::ants::CommandLineParser * parser)
     parser->GetOption("translation-search-grid");
   if (translationSearchGridOption && translationSearchGridOption->GetNumberOfFunctions())
   {
-
-    translationSearchStepSize = parser->Convert<RealType>(translationSearchGridOption->GetFunction(0)->GetParameter(0));
+    if (translationSearchGridOption->GetFunction(0)->GetNumberOfParameters() == 0)
+    {
+      translationSearchStepSize = parser->Convert<RealType>(translationSearchGridOption->GetFunction(0)->GetName());
+    }
+    else
+    {
+      translationSearchStepSize =
+        parser->Convert<RealType>(translationSearchGridOption->GetFunction(0)->GetParameter(0));
+    }
 
     if (translationSearchGridOption->GetFunction(0)->GetNumberOfParameters() > 1)
     {
       translationSearchGrid =
         parser->ConvertVector<RealType>(translationSearchGridOption->GetFunction(0)->GetParameter(1));
+    }
+  }
+
+  // The search loops step from -extent to +extent, so a step that is not positive never ends, and a negative
+  // extent or arc fraction gives no starting point. Extra grid values are ignored, so a 3D grid works in 2D.
+  if (!(searchFactor > 0.0) || !(arcFraction >= 0.0))
+  {
+    std::cerr << "The search factor must be greater than 0 and the arc fraction at least 0 (-s)." << std::endl;
+    return EXIT_FAILURE;
+  }
+  if (!(translationSearchStepSize > 0.0))
+  {
+    std::cerr << "The translation search step size must be greater than 0 (-g)." << std::endl;
+    return EXIT_FAILURE;
+  }
+  if (translationSearchGrid.size() < ImageDimension)
+  {
+    std::cerr << "The translation search grid needs " << ImageDimension << " values, one per dimension (-g)."
+              << std::endl;
+    return EXIT_FAILURE;
+  }
+  for (unsigned int d = 0; d < ImageDimension; d++)
+  {
+    if (!(translationSearchGrid[d] >= 0.0))
+    {
+      std::cerr << "The translation search grid values must be at least 0 (-g)." << std::endl;
+      return EXIT_FAILURE;
     }
   }
 
@@ -914,6 +989,10 @@ antsAI(itk::ants::CommandLineParser * parser)
         typename AffineTransformType::Pointer initialAffineTransform =
           GetTransformFromFeatureMatching<ImageType, AffineTransformType>(
             fixedImage, movingImage, numberOfBlobsToExtract, numberOfBlobsToMatch);
+        if (initialAffineTransform.IsNull())
+        {
+          return EXIT_FAILURE;
+        }
 
         initialTransform->SetOffset(initialAffineTransform->GetOffset());
         initialTransform->SetMatrix(initialAffineTransform->GetMatrix());
@@ -924,6 +1003,10 @@ antsAI(itk::ants::CommandLineParser * parser)
         typename LandmarkRigidTransformType::Pointer initialRigidTransform =
           GetTransformFromFeatureMatching<ImageType, LandmarkRigidTransformType>(
             fixedImage, movingImage, numberOfBlobsToExtract, numberOfBlobsToMatch);
+        if (initialRigidTransform.IsNull())
+        {
+          return EXIT_FAILURE;
+        }
 
         initialTransform->SetOffset(initialRigidTransform->GetOffset());
         initialTransform->SetMatrix(initialRigidTransform->GetMatrix());
@@ -1025,11 +1108,12 @@ antsAI(itk::ants::CommandLineParser * parser)
   }
   /////////////////////////////////////////////////////////////////
   //
-  //         Write the output if the number of iterations == 0
+  //         Write the output if the number of iterations == 0, or if
+  //         the transform only aligns the centers (it has no search)
   //
   /////////////////////////////////////////////////////////////////
 
-  if (numberOfIterations == 0)
+  if (numberOfIterations == 0 || initialTransformInitializedWithImages)
   {
     itk::ants::CommandLineParser::OptionType::Pointer outputOption = parser->GetOption("output");
     if (outputOption && outputOption->GetNumberOfFunctions())
@@ -1281,6 +1365,15 @@ antsAI(itk::ants::CommandLineParser * parser)
                                                             static_cast<float>(samplingPercentage));
         itk::ImageRandomConstIteratorWithIndex<ImageType> ItR(fixedImage, fixedImage->GetRequestedRegion());
         ItR.SetNumberOfSamples(sampleCount);
+        // The iterator has its own generator, so seed it too, or the sample points change from run to run.
+        if (antsRandomSeed != 0)
+        {
+          ItR.ReinitializeSeed(antsRandomSeed);
+        }
+        else
+        {
+          ItR.ReinitializeSeed();
+        }
         for (ItR.GoToBegin(); !ItR.IsAtEnd(); ++ItR)
         {
           SamplePointType point;
@@ -1357,8 +1450,7 @@ antsAI(itk::ants::CommandLineParser * parser)
   };
 
   ParametersListType parametersList;
-  for (RealType angle1 = (itk::Math::pi * -arcFraction); angle1 <= (itk::Math::pi * arcFraction + 0.000001);
-       angle1 += searchFactor)
+  for (const RealType angle1 : searchAngles)
   {
     if (ImageDimension == 2)
     {
@@ -1394,20 +1486,18 @@ antsAI(itk::ants::CommandLineParser * parser)
           else if (strcmp(transform.c_str(), "rigid") == 0)
           {
             rigidSearchTransform->SetIdentity();
-            rigidSearchTransform->SetCenter(initialTransform->GetCenter());
+            rigidSearchTransform->SetCenter(affineSearchTransform->GetCenter());
             rigidSearchTransform->SetMatrix(affineSearchTransform->GetMatrix());
-            rigidSearchTransform->SetOffset(initialTransform->GetOffset());
+            rigidSearchTransform->SetTranslation(affineSearchTransform->GetTranslation());
 
             parametersList.push_back(rigidSearchTransform->GetParameters());
           }
           else if (strcmp(transform.c_str(), "similarity") == 0)
           {
             similaritySearchTransform->SetIdentity();
-            similaritySearchTransform->SetCenter(initialTransform->GetCenter());
+            similaritySearchTransform->SetCenter(affineSearchTransform->GetCenter());
             similaritySearchTransform->SetMatrix(affineSearchTransform->GetMatrix());
-            similaritySearchTransform->SetOffset(initialTransform->GetOffset());
-            similaritySearchTransform->SetScale(bestScale);
-
+            similaritySearchTransform->SetTranslation(affineSearchTransform->GetTranslation());
             similaritySearchTransform->SetScale(bestScale);
 
             parametersList.push_back(similaritySearchTransform->GetParameters());
@@ -1417,11 +1507,9 @@ antsAI(itk::ants::CommandLineParser * parser)
     }
     if (ImageDimension == 3)
     {
-      for (RealType angle2 = (itk::Math::pi * -arcFraction); angle2 <= (itk::Math::pi * arcFraction + 0.000001);
-           angle2 += searchFactor)
+      for (const RealType angle2 : searchAngles)
       {
-        for (RealType angle3 = (itk::Math::pi * -arcFraction); angle3 <= (itk::Math::pi * arcFraction + 0.000001);
-             angle3 += searchFactor)
+        for (const RealType angle3 : searchAngles)
         {
           for (RealType translation1 = -1.0 * translationSearchGrid[0];
                translation1 <= translationSearchGrid[0] + 0.000001;
@@ -1442,8 +1530,8 @@ antsAI(itk::ants::CommandLineParser * parser)
 
                 affineSearchTransform->SetIdentity();
                 affineSearchTransform->SetCenter(initialTransform->GetCenter());
-                affineSearchTransform->SetOffset(initialTransform->GetOffset());
                 affineSearchTransform->SetMatrix(initialTransform->GetMatrix());
+                affineSearchTransform->SetOffset(initialTransform->GetOffset());
                 affineSearchTransform->Translate(searchTranslation, 0);
                 affineSearchTransform->Rotate3D(axis1, angle1, 1);
                 affineSearchTransform->Rotate3D(axis2, angle2, 1);
@@ -1463,18 +1551,17 @@ antsAI(itk::ants::CommandLineParser * parser)
                 else if (strcmp(transform.c_str(), "rigid") == 0)
                 {
                   rigidSearchTransform->SetIdentity();
-                  rigidSearchTransform->SetCenter(initialTransform->GetCenter());
-                  rigidSearchTransform->SetOffset(initialTransform->GetOffset());
-                  rigidSearchTransform->Translate(searchTranslation, 0);
+                  rigidSearchTransform->SetCenter(affineSearchTransform->GetCenter());
                   rigidSearchTransform->SetMatrix(affineSearchTransform->GetMatrix());
+                  rigidSearchTransform->SetTranslation(affineSearchTransform->GetTranslation());
                   parametersList.push_back(rigidSearchTransform->GetParameters());
                 }
                 else if (strcmp(transform.c_str(), "similarity") == 0)
                 {
                   similaritySearchTransform->SetIdentity();
-                  similaritySearchTransform->SetCenter(initialTransform->GetCenter());
-                  similaritySearchTransform->SetOffset(initialTransform->GetOffset());
+                  similaritySearchTransform->SetCenter(affineSearchTransform->GetCenter());
                   similaritySearchTransform->SetMatrix(affineSearchTransform->GetMatrix());
+                  similaritySearchTransform->SetTranslation(affineSearchTransform->GetTranslation());
                   similaritySearchTransform->SetScale(bestScale);
 
                   parametersList.push_back(similaritySearchTransform->GetParameters());
@@ -1785,7 +1872,9 @@ InitializeCommandLineOptions(itk::ants::CommandLineParser * parser)
 
   {
     std::string description = std::string("Incremental search factor (in degrees) which will ") +
-                              std::string("sample the arc fraction around the principal axis or default axis.");
+                              std::string("sample the arc fraction around the principal axis or default axis. ") +
+                              std::string("The angles searched are 0, +-searchFactor, +-2 searchFactor, ... ") +
+                              std::string("up to 180 * arcFraction degrees.");
 
     OptionType::Pointer option = OptionType::New();
     option->SetLongName("search-factor");

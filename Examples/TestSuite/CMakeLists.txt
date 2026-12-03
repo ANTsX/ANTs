@@ -73,10 +73,30 @@ if(TARGET antsApplyTransforms)
       -P ${CMAKE_CURRENT_SOURCE_DIR}/antsApplyTransformsReferenceImageTest.cmake)
 endif()
 
+## antsAI starts the rigid, similarity and affine searches from the same grid of
+## rotations about the center of mass and of translations.
+if(TARGET antsAI AND TARGET antsTransformInfo)
+  add_test(NAME antsAIStartTransformsTest
+    COMMAND ${CMAKE_COMMAND}
+      -DANTS_AI=$<TARGET_FILE:antsAI>
+      -DANTS_TRANSFORM_INFO=$<TARGET_FILE:antsTransformInfo>
+      -DTEST_OUTPUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/antsAIStartTransformsTest
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/antsAIStartTransformsTest.cmake)
+endif()
+
 ## Dense-field registration parameter counts are validated before optimization.
 add_executable(antsRegistrationParameterCountTest antsRegistrationParameterCountTest.cxx)
 target_link_libraries(antsRegistrationParameterCountTest antsUtilities ${ITK_LIBRARIES})
 add_test(NAME antsRegistrationParameterCountTest COMMAND antsRegistrationParameterCountTest)
+
+## antsAI rejects search options that give no search or one that never ends.
+if(TARGET antsAI)
+  add_test(NAME antsAISearchOptionsTest
+    COMMAND ${CMAKE_COMMAND}
+      -DANTS_AI=$<TARGET_FILE:antsAI>
+      -DTEST_OUTPUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/antsAISearchOptionsTest
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/antsAISearchOptionsTest.cmake)
+endif()
 
 if(TARGET antsApplyTransforms)
   add_test(NAME antsApplyTransformsTimeSeriesTest
@@ -86,10 +106,30 @@ if(TARGET antsApplyTransforms)
       -P ${CMAKE_CURRENT_SOURCE_DIR}/antsApplyTransformsTimeSeriesTest.cmake)
 endif()
 
+## antsAI -t AlignCentersOfMass / AlignGeometricCenters write the transform at any -c.
+if(TARGET antsAI AND TARGET antsTransformInfo)
+  add_test(NAME antsAIAlignCentersTest
+    COMMAND ${CMAKE_COMMAND}
+      -DANTS_AI=$<TARGET_FILE:antsAI>
+      -DANTS_TRANSFORM_INFO=$<TARGET_FILE:antsTransformInfo>
+      -DTEST_OUTPUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/antsAIAlignCentersTest
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/antsAIAlignCentersTest.cmake)
+endif()
+
 ## Command line parser regression test: an unclosed '[' must raise an error.
 add_executable(antsCommandLineParserTest antsCommandLineParserTest.cxx)
 target_link_libraries(antsCommandLineParserTest antsUtilities)
 add_test(NAME antsCommandLineParserTest COMMAND antsCommandLineParserTest)
+
+## antsAI with Random sampling gives the same transform for the same --random-seed.
+if(TARGET antsAI AND TARGET antsTransformInfo)
+  add_test(NAME antsAIRandomSamplingSeedTest
+    COMMAND ${CMAKE_COMMAND}
+      -DANTS_AI=$<TARGET_FILE:antsAI>
+      -DANTS_TRANSFORM_INFO=$<TARGET_FILE:antsTransformInfo>
+      -DTEST_OUTPUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/antsAIRandomSamplingSeedTest
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/antsAIRandomSamplingSeedTest.cmake)
+endif()
 
 ## antsMotionCorr -w 1 writes float fields; a too-small fixed image gives an error.
 if(TARGET antsMotionCorr AND TARGET PrintHeader)
@@ -107,6 +147,15 @@ if(TARGET ResampleImage)
       -DRESAMPLE_IMAGE=$<TARGET_FILE:ResampleImage>
       -DTEST_OUTPUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/ResampleImageInterpolationTest
       -P ${CMAKE_CURRENT_SOURCE_DIR}/ResampleImageInterpolationTest.cmake)
+endif()
+
+## ImageMath BlobDetector must run, and give the same blobs, with several threads.
+if(TARGET ImageMath)
+  add_test(NAME ImageMathBlobDetectorThreadsTest
+    COMMAND ${CMAKE_COMMAND}
+      -DIMAGE_MATH=$<TARGET_FILE:ImageMath>
+      -DTEST_OUTPUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/ImageMathBlobDetectorThreadsTest
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/ImageMathBlobDetectorThreadsTest.cmake)
 endif()
 
 if(TARGET DenoiseImage)
@@ -160,6 +209,18 @@ if(TARGET DenoiseImage AND TARGET ThresholdImage AND TARGET MeasureMinMaxMean)
       -DTEST_OUTPUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/DenoiseImageMaskShrinkTest
       -P ${CMAKE_CURRENT_SOURCE_DIR}/DenoiseImageMaskShrinkTest.cmake)
 endif()
+
+## antsAI -b aligns an image to itself with the identity, and fails on a blank image.
+if(TARGET antsAI AND TARGET antsTransformInfo AND TARGET ImageMath)
+  add_test(NAME antsAIBlobAlignmentTest
+    COMMAND ${CMAKE_COMMAND}
+      -DANTS_AI=$<TARGET_FILE:antsAI>
+      -DANTS_TRANSFORM_INFO=$<TARGET_FILE:antsTransformInfo>
+      -DIMAGE_MATH=$<TARGET_FILE:ImageMath>
+      -DINPUT_IMAGE=${R16_IMAGE}
+      -DTEST_OUTPUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/antsAIBlobAlignmentTest
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/antsAIBlobAlignmentTest.cmake)
+endif()
 ###
 # PSE sub-tests:  Check to see if .txt files and .vtk files also run correctly
 ###
@@ -181,6 +242,16 @@ if(TARGET antsMotionCorr AND TARGET StackSlices)
       -DR64_IMAGE=${R64_IMAGE}
       -DTEST_OUTPUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/antsMotionCorrLevelIterationsTest
       -P ${CMAKE_CURRENT_SOURCE_DIR}/antsMotionCorrLevelIterationsTest.cmake)
+endif()
+
+## The antsAI rotation search includes the initial rotation.
+if(TARGET antsAI AND TARGET antsTransformInfo)
+  add_test(NAME antsAIAngleGridTest
+    COMMAND ${CMAKE_COMMAND}
+      -DANTS_AI=$<TARGET_FILE:antsAI>
+      -DANTS_TRANSFORM_INFO=$<TARGET_FILE:antsTransformInfo>
+      -DTEST_OUTPUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/antsAIAngleGridTest
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/antsAIAngleGridTest.cmake)
 endif()
 
 if(RUN_LONG_TESTS)
