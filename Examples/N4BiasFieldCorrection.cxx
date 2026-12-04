@@ -7,6 +7,7 @@
 #include "itkBinaryThresholdImageFilter.h"
 #include "itkBSplineControlPointImageFilter.h"
 #include "itkConstantPadImageFilter.h"
+#include "itkDivideImageFilter.h"
 #include "itkExpImageFilter.h"
 #include "itkExtractImageFilter.h"
 #include "itkImageRegionIterator.h"
