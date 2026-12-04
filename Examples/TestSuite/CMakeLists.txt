@@ -89,6 +89,13 @@ add_executable(antsRegistrationParameterCountTest antsRegistrationParameterCount
 target_link_libraries(antsRegistrationParameterCountTest antsUtilities ${ITK_LIBRARIES})
 add_test(NAME antsRegistrationParameterCountTest COMMAND antsRegistrationParameterCountTest)
 
+## Multi-metric CLI, mask alignment, and similarity-interval regression tests.
+add_executable(antsRegistrationMultimetricCliTest antsRegistrationMultimetricCliTest.cxx)
+target_link_libraries(antsRegistrationMultimetricCliTest l_antsRegistration antsUtilities ${ITK_LIBRARIES})
+add_test(NAME antsRegistrationMultimetricCliTest
+  COMMAND antsRegistrationMultimetricCliTest
+          ${CMAKE_CURRENT_BINARY_DIR}/TEST_LOCATION/antsRegistrationMultimetricCliTest)
+
 ## antsAI rejects search options that give no search or one that never ends.
 if(TARGET antsAI)
   add_test(NAME antsAISearchOptionsTest

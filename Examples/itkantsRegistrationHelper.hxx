@@ -769,7 +769,10 @@ RegistrationHelper<TComputeType, VImageDimension>::ValidateParameters()
       else if (!this->m_FixedImageMasks.empty())
       {
         const auto maskIndex = this->m_FixedImageMasks.size() == 1 ? 0 : stage;
-        virtualDomainImage = this->m_FixedImageMasks[maskIndex]->GetImage();
+        if (this->m_FixedImageMasks[maskIndex].IsNotNull())
+        {
+          virtualDomainImage = this->m_FixedImageMasks[maskIndex]->GetImage();
+        }
       }
       if (virtualDomainImage.IsNotNull())
       {
@@ -1291,7 +1294,7 @@ RegistrationHelper<TComputeType, VImageDimension>::DoRegistration()
 
         if (currentMetricType == IGDM)
         {
-          if (useFixedImageMaskForThisStage)
+          if (useFixedImageMaskForThisStage && this->m_FixedImageMasks[fixedMaskIndex].IsNotNull())
           {
             typedef itk::CastImageFilter<MaskImageType, typename LabeledPointSetMetricType::VirtualImageType>
                                          CasterType;
@@ -1319,7 +1322,7 @@ RegistrationHelper<TComputeType, VImageDimension>::DoRegistration()
         }
         else
         {
-          if (useFixedImageMaskForThisStage)
+          if (useFixedImageMaskForThisStage && this->m_FixedImageMasks[fixedMaskIndex].IsNotNull())
           {
             typedef itk::CastImageFilter<MaskImageType, typename LabeledPointSetMetricType::VirtualImageType>
                                          CasterType;
@@ -1392,12 +1395,43 @@ RegistrationHelper<TComputeType, VImageDimension>::DoRegistration()
     }
     this->Logger() << "  smoothing sigmas per level: " << smoothingSigmasPerLevel << std::endl;
 
-    // The sampling strategy/percentage is only specified once for the image registration
-    // method.  We might need to change this in the future.
+    // The sampling strategy/percentage is shared across all image metrics in a stage
+    // by ITK's ImageRegistrationMethodv4. Select the first image metric in the stage
+    // (falling back to index 0 if the stage has only point-set metrics) and warn if
+    // later image metrics specify conflicting sampling settings.
 
-    const float samplingPercentage = stageMetricList[0].m_SamplingPercentage;
+    unsigned int samplingMetricIndex = 0;
+    for (unsigned int m = 0; m < stageMetricList.size(); ++m)
+    {
+      if (!this->IsPointSetMetric(stageMetricList[m].m_MetricType))
+      {
+        samplingMetricIndex = m;
+        break;
+      }
+    }
 
-    const SamplingStrategy samplingStrategy = stageMetricList[0].m_SamplingStrategy;
+    const float            samplingPercentage = stageMetricList[samplingMetricIndex].m_SamplingPercentage;
+    const SamplingStrategy samplingStrategy = stageMetricList[samplingMetricIndex].m_SamplingStrategy;
+
+    for (unsigned int m = samplingMetricIndex + 1; m < stageMetricList.size(); ++m)
+    {
+      if (this->IsPointSetMetric(stageMetricList[m].m_MetricType))
+      {
+        continue;
+      }
+      const bool strategyDiffers = stageMetricList[m].m_SamplingStrategy != samplingStrategy;
+      const bool percentageDiffers =
+        samplingStrategy != none &&
+        std::abs(stageMetricList[m].m_SamplingPercentage - samplingPercentage) > 1e-6f;
+      if (strategyDiffers || percentageDiffers)
+      {
+        this->Logger() << "  WARNING: Stage " << currentStageNumber << " metric " << m
+                       << " specifies a different sampling strategy or percentage than metric "
+                       << samplingMetricIndex
+                       << ". ITK applies a single shared sampling configuration per stage; "
+                       << "metric " << m << "'s sampling settings will be ignored." << std::endl;
+      }
+    }
     typename AffineRegistrationType::MetricSamplingStrategyEnum metricSamplingStrategy =
       AffineRegistrationType::MetricSamplingStrategyEnum::NONE;
     if (samplingStrategy == random)
