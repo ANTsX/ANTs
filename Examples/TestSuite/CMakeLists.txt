@@ -89,6 +89,11 @@ add_executable(antsRegistrationParameterCountTest antsRegistrationParameterCount
 target_link_libraries(antsRegistrationParameterCountTest antsUtilities ${ITK_LIBRARIES})
 add_test(NAME antsRegistrationParameterCountTest COMMAND antsRegistrationParameterCountTest)
 
+## Conflicting sampling settings across image metrics in one stage must emit a warning.
+add_executable(antsRegistrationMultimetricSamplingTest antsRegistrationMultimetricSamplingTest.cxx)
+target_link_libraries(antsRegistrationMultimetricSamplingTest antsUtilities ${ITK_LIBRARIES})
+add_test(NAME antsRegistrationMultimetricSamplingTest COMMAND antsRegistrationMultimetricSamplingTest)
+
 ## antsAI rejects search options that give no search or one that never ends.
 if(TARGET antsAI)
   add_test(NAME antsAISearchOptionsTest
