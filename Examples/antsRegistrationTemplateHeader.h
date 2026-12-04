@@ -193,7 +193,7 @@ DoRegistration(typename ParserType::Pointer & parser)
   }
   else
   {
-    regHelper->SetPrintSimilarityMeasureInterval(0);
+    regHelper->SetWriteIntervalVolumes(0);
   }
 
   std::string outputPrefix = outputOption->GetFunction(0)->GetName();
