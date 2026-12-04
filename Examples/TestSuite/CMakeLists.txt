@@ -89,6 +89,13 @@ add_executable(antsRegistrationParameterCountTest antsRegistrationParameterCount
 target_link_libraries(antsRegistrationParameterCountTest antsUtilities ${ITK_LIBRARIES})
 add_test(NAME antsRegistrationParameterCountTest COMMAND antsRegistrationParameterCountTest)
 
+## Mixed single-mask and [fixed, moving] --masks stages must keep fixed and moving mask lists aligned.
+add_executable(antsRegistrationMixedMasksTest antsRegistrationMixedMasksTest.cxx)
+target_link_libraries(antsRegistrationMixedMasksTest l_antsRegistration antsUtilities ${ITK_LIBRARIES})
+add_test(NAME antsRegistrationMixedMasksTest
+  COMMAND antsRegistrationMixedMasksTest
+          ${CMAKE_CURRENT_BINARY_DIR}/TEST_LOCATION/antsRegistrationMixedMasksTest)
+
 ## antsAI rejects search options that give no search or one that never ends.
 if(TARGET antsAI)
   add_test(NAME antsAISearchOptionsTest
