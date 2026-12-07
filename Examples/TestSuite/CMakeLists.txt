@@ -93,6 +93,12 @@ add_test(NAME antsRegistrationParameterCountTest COMMAND antsRegistrationParamet
 add_executable(antsRegistrationMultimetricSamplingTest antsRegistrationMultimetricSamplingTest.cxx)
 target_link_libraries(antsRegistrationMultimetricSamplingTest antsUtilities ${ITK_LIBRARIES})
 add_test(NAME antsRegistrationMultimetricSamplingTest COMMAND antsRegistrationMultimetricSamplingTest)
+## Multi-metric Gaussian/MultiLabel interpolation must use the first metric's fixed-image spacing.
+add_executable(antsRegistrationMultimetricInterpolatorSpacingTest antsRegistrationMultimetricInterpolatorSpacingTest.cxx)
+target_link_libraries(antsRegistrationMultimetricInterpolatorSpacingTest l_antsRegistration antsUtilities ${ITK_LIBRARIES})
+add_test(NAME antsRegistrationMultimetricInterpolatorSpacingTest
+  COMMAND antsRegistrationMultimetricInterpolatorSpacingTest
+          ${CMAKE_CURRENT_BINARY_DIR}/TEST_LOCATION/antsRegistrationMultimetricInterpolatorSpacingTest)
 
 ## antsAI rejects search options that give no search or one that never ends.
 if(TARGET antsAI)
