@@ -1270,9 +1270,12 @@ DoRegistration(typename ParserType::Pointer & parser)
     itk::NumericTraits<typename ImageType::SpacingType::ValueType>::ZeroValue());
   if (!std::strcmp(whichInterpolator.c_str(), "gaussian") || !std::strcmp(whichInterpolator.c_str(), "multilabel"))
   {
-    std::string fixedImageFileName = metricOption->GetFunction(numberOfTransforms - 1)->GetParameter(0);
+    std::string fixedImageFileName = metricOption->GetFunction(numberOfMetrics - 1)->GetParameter(0);
     typename ImageType::Pointer fixedImage = getCachedImage(fixedImageFileName);
-    cache_spacing_for_smoothing_sigmas = fixedImage->GetSpacing();
+    if (fixedImage.IsNotNull())
+    {
+      cache_spacing_for_smoothing_sigmas = fixedImage->GetSpacing();
+    }
   }
 
 #include "make_interpolator_snip.tmpl"
