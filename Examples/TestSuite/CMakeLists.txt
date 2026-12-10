@@ -89,6 +89,10 @@ add_executable(antsRegistrationParameterCountTest antsRegistrationParameterCount
 target_link_libraries(antsRegistrationParameterCountTest antsUtilities ${ITK_LIBRARIES})
 add_test(NAME antsRegistrationParameterCountTest COMMAND antsRegistrationParameterCountTest)
 
+## Conflicting sampling settings across image metrics in one stage must emit a warning.
+add_executable(antsRegistrationMultimetricSamplingTest antsRegistrationMultimetricSamplingTest.cxx)
+target_link_libraries(antsRegistrationMultimetricSamplingTest antsUtilities ${ITK_LIBRARIES})
+add_test(NAME antsRegistrationMultimetricSamplingTest COMMAND antsRegistrationMultimetricSamplingTest)
 ## Multi-metric Gaussian/MultiLabel interpolation must use the first metric's fixed-image spacing.
 add_executable(antsRegistrationMultimetricInterpolatorSpacingTest antsRegistrationMultimetricInterpolatorSpacingTest.cxx)
 target_link_libraries(antsRegistrationMultimetricInterpolatorSpacingTest l_antsRegistration antsUtilities ${ITK_LIBRARIES})
