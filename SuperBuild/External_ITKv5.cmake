@@ -152,7 +152,7 @@ if(NOT DEFINED ${extProjName}_DIR AND NOT ${USE_SYSTEM_${extProjName}})
 
   ### --- End Project specific additions
   set(${proj}_REPOSITORY ${git_protocol}://github.com/InsightSoftwareConsortium/ITK.git)
-  set(${proj}_GIT_TAG 4c49df934c316ff87dbbd971b89e63df6bbd1836) # v5.4.7, 2026-08-10
+  set(${proj}_GIT_TAG f3471840064a70ff5cbf31ec2915d3b6c040563a) # v5.4.8, 2026-10-28
   set(ITK_VERSION_ID ITK-5.4) ### NOTE: When updating GIT_TAG, also update ITK_VERSION_ID if ITK version has changed
 
   ExternalProject_Add(${proj}
