@@ -112,8 +112,8 @@ if(NOT DEFINED ${extProjName}_DIR AND NOT ${USE_SYSTEM_${extProjName}})
   # Pin TractographyTRX/trx-cpp revisions used by ITK remote module resolution.
   # This avoids floating 'main' behavior in CI/superbuild where dependency
   # updates can break Docker builds unexpectedly.
-  set(TractographyTRX_GIT_TAG "034cfafc853db862f9ee11f03e54b13e7dbeec03")
-  set(TrxCpp_GIT_TAG "3921412f2c190f9561b64a11a35eba11c20b1e47")
+  set(TractographyTRX_GIT_TAG "913384b21ec8c114ee16dab38d4371e0337a9686")
+  set(TrxCpp_GIT_TAG "c8ed5c38f77a9ca69ae90edf0767bd710dc4a2db")
   set(${proj}_CMAKE_OPTIONS
       -DBUILD_TESTING:BOOL=OFF
       -DBUILD_EXAMPLES:BOOL=OFF
@@ -160,7 +160,7 @@ if(NOT DEFINED ${extProjName}_DIR AND NOT ${USE_SYSTEM_${extProjName}})
 
   ### --- End Project specific additions
   set(${proj}_REPOSITORY ${git_protocol}://github.com/InsightSoftwareConsortium/ITK.git)
-  set(${proj}_GIT_TAG 18d89fd6538769ac83d8e21ba0e10593c6c68751) # 2026-03-18
+  set(${proj}_GIT_TAG f2869e3355b942cbe8c6493887e7e1ee98771880) # 2026-12-10
   set(ITK_VERSION_ID ITK-6.0) ### NOTE: When updating GIT_TAG, also update ITK_VERSION_ID if ITK version has changed
 
   ExternalProject_Add(${proj}
