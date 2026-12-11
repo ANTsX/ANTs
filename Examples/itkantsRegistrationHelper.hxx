@@ -769,7 +769,10 @@ RegistrationHelper<TComputeType, VImageDimension>::ValidateParameters()
       else if (!this->m_FixedImageMasks.empty())
       {
         const auto maskIndex = this->m_FixedImageMasks.size() == 1 ? 0 : stage;
-        virtualDomainImage = this->m_FixedImageMasks[maskIndex]->GetImage();
+        if (this->m_FixedImageMasks[maskIndex].IsNotNull())
+        {
+          virtualDomainImage = this->m_FixedImageMasks[maskIndex]->GetImage();
+        }
       }
       if (virtualDomainImage.IsNotNull())
       {
@@ -1291,7 +1294,7 @@ RegistrationHelper<TComputeType, VImageDimension>::DoRegistration()
 
         if (currentMetricType == IGDM)
         {
-          if (useFixedImageMaskForThisStage)
+          if (useFixedImageMaskForThisStage && this->m_FixedImageMasks[fixedMaskIndex].IsNotNull())
           {
             typedef itk::CastImageFilter<MaskImageType, typename LabeledPointSetMetricType::VirtualImageType>
                                          CasterType;
@@ -1319,7 +1322,7 @@ RegistrationHelper<TComputeType, VImageDimension>::DoRegistration()
         }
         else
         {
-          if (useFixedImageMaskForThisStage)
+          if (useFixedImageMaskForThisStage && this->m_FixedImageMasks[fixedMaskIndex].IsNotNull())
           {
             typedef itk::CastImageFilter<MaskImageType, typename LabeledPointSetMetricType::VirtualImageType>
                                          CasterType;
