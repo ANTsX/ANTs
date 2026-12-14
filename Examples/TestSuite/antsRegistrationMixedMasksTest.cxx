@@ -242,6 +242,73 @@ main(int argc, char * argv[])
     }
   }
 
+  // 3. A point-set-only SyN stage with --masks [NULL,movingMask] has no usable virtual domain
+  // and must fail cleanly rather than dereferencing a null virtualDomainImage.
+  {
+    std::ostringstream outSink;
+    std::ostringstream errSink;
+    auto *             prevCout = std::cout.rdbuf(outSink.rdbuf());
+    auto *             prevCerr = std::cerr.rdbuf(errSink.rdbuf());
+    const int          rcNullFixed = ants::antsRegistration({ "-d",
+                                                              "2",
+                                                              "-t",
+                                                              "SyN[0.1,3,0]",
+                                                              "-m",
+                                                              "ICP[" + halfMaskPath + "," + halfMaskPath + ",1]",
+                                                              "-c",
+                                                              "[1]",
+                                                              "-f",
+                                                              "1",
+                                                              "-s",
+                                                              "0",
+                                                              "-x",
+                                                              "[NULL," + halfMaskPath + "]",
+                                                              "-o",
+                                                              (workDir / "ps_null_").string() },
+                                                   &outSink);
+    std::cout.rdbuf(prevCout);
+    std::cerr.rdbuf(prevCerr);
+    if (rcNullFixed != EXIT_FAILURE)
+    {
+      std::cerr << "FAIL: Point-set-only SyN stage with [NULL,movingMask] did not return EXIT_FAILURE\n";
+      ++failures;
+    }
+    if (errSink.str().find("no usable virtual domain") == std::string::npos)
+    {
+      std::cerr << "FAIL: Missing virtual-domain error diagnostic; got: " << errSink.str() << "\n";
+      ++failures;
+    }
+  }
+
+  // 4. A point-set-only SyN stage with a non-null fixed mask ([fixedMask,NULL]) must succeed.
+  {
+    std::ostringstream sink;
+    auto *             prevCout = std::cout.rdbuf(sink.rdbuf());
+    const int          rcValidFixed = ants::antsRegistration({ "-d",
+                                                               "2",
+                                                               "-t",
+                                                               "SyN[0.1,3,0]",
+                                                               "-m",
+                                                               "ICP[" + halfMaskPath + "," + halfMaskPath + ",1]",
+                                                               "-c",
+                                                               "[1]",
+                                                               "-f",
+                                                               "1",
+                                                               "-s",
+                                                               "0",
+                                                               "-x",
+                                                               "[" + maskPath + ",NULL]",
+                                                               "-o",
+                                                               (workDir / "ps_valid_").string() },
+                                                    &sink);
+    std::cout.rdbuf(prevCout);
+    if (rcValidFixed != EXIT_SUCCESS)
+    {
+      std::cerr << "FAIL: Point-set-only SyN stage with [fixedMask,NULL] failed\n";
+      ++failures;
+    }
+  }
+
   fs::remove_all(workDir);
   return failures == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
 }

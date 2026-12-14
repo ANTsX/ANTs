@@ -731,35 +731,10 @@ RegistrationHelper<TComputeType, VImageDimension>::ValidateParameters()
                      << stage << '.' << std::endl;
       return EXIT_FAILURE;
     }
-    switch (this->m_TransformMethods[stage].m_XfrmMethod)
-    {
-      case GaussianDisplacementField:
-      case BSplineDisplacementField:
-      case SyN:
-      case BSplineSyN:
-      case TimeVaryingVelocityField:
-      case TimeVaryingBSplineVelocityField:
-      case Exponential:
-      case BSplineExponential:
-        break;
-      default:
-        continue;
-    }
-
     // Match the virtual-domain selection in DoRegistration, including point-set
     // metrics that obtain their domain from a fixed mask. Metric stage IDs are reversed.
     typename ImageBaseType::ConstPointer virtualDomainImage;
-    const auto stageMetrics = this->GetMetricListPerStage(this->m_NumberOfStages - stage - 1);
-    // These B-spline methods fit point derivatives directly for a single point-set
-    // metric (StoreDerivativeAsSparseFieldForLocalSupportTransforms(false)). Their
-    // metric derivative is sized by point count, not virtual-domain voxel count.
-    // Image and multi-metric stages still use the dense derivative path.
-    const auto transformMethod = this->m_TransformMethods[stage].m_XfrmMethod;
-    if ((transformMethod == BSplineSyN || transformMethod == TimeVaryingBSplineVelocityField) &&
-        stageMetrics.size() == 1 && this->IsPointSetMetric(stageMetrics.front().m_MetricType))
-    {
-      continue;
-    }
+    const auto                           stageMetrics = this->GetMetricListPerStage(this->m_NumberOfStages - stage - 1);
     for (const auto & metric : stageMetrics)
     {
       if (!this->IsPointSetMetric(metric.m_MetricType))
@@ -778,6 +753,40 @@ RegistrationHelper<TComputeType, VImageDimension>::ValidateParameters()
       {
         break;
       }
+    }
+    if (!stageMetrics.empty() && virtualDomainImage.IsNull())
+    {
+      // This fatal diagnostic must remain visible when verbose logging is disabled.
+      std::cerr << "ERROR: Stage " << stage << " (" << this->m_TransformMethods[stage].XfrmMethodAsString()
+                << ") has no usable virtual domain image. Point-set-only stages require a non-null fixed mask."
+                << std::endl;
+      return EXIT_FAILURE;
+    }
+
+    switch (this->m_TransformMethods[stage].m_XfrmMethod)
+    {
+      case GaussianDisplacementField:
+      case BSplineDisplacementField:
+      case SyN:
+      case BSplineSyN:
+      case TimeVaryingVelocityField:
+      case TimeVaryingBSplineVelocityField:
+      case Exponential:
+      case BSplineExponential:
+        break;
+      default:
+        continue;
+    }
+
+    // These B-spline methods fit point derivatives directly for a single point-set
+    // metric (StoreDerivativeAsSparseFieldForLocalSupportTransforms(false)). Their
+    // metric derivative is sized by point count, not virtual-domain voxel count.
+    // Image and multi-metric stages still use the dense derivative path.
+    const auto transformMethod = this->m_TransformMethods[stage].m_XfrmMethod;
+    if ((transformMethod == BSplineSyN || transformMethod == TimeVaryingBSplineVelocityField) &&
+        stageMetrics.size() == 1 && this->IsPointSetMetric(stageMetrics.front().m_MetricType))
+    {
+      continue;
     }
     if (virtualDomainImage.IsNull())
     {
@@ -1294,7 +1303,8 @@ RegistrationHelper<TComputeType, VImageDimension>::DoRegistration()
 
         if (currentMetricType == IGDM)
         {
-          if (useFixedImageMaskForThisStage && this->m_FixedImageMasks[fixedMaskIndex].IsNotNull())
+          if (useFixedImageMaskForThisStage && this->m_FixedImageMasks[fixedMaskIndex].IsNotNull() &&
+              this->m_FixedImageMasks[fixedMaskIndex]->GetImage() != nullptr)
           {
             typedef itk::CastImageFilter<MaskImageType, typename LabeledPointSetMetricType::VirtualImageType>
                                          CasterType;
@@ -1322,7 +1332,8 @@ RegistrationHelper<TComputeType, VImageDimension>::DoRegistration()
         }
         else
         {
-          if (useFixedImageMaskForThisStage && this->m_FixedImageMasks[fixedMaskIndex].IsNotNull())
+          if (useFixedImageMaskForThisStage && this->m_FixedImageMasks[fixedMaskIndex].IsNotNull() &&
+              this->m_FixedImageMasks[fixedMaskIndex]->GetImage() != nullptr)
           {
             typedef itk::CastImageFilter<MaskImageType, typename LabeledPointSetMetricType::VirtualImageType>
                                          CasterType;
@@ -1367,6 +1378,15 @@ RegistrationHelper<TComputeType, VImageDimension>::DoRegistration()
                      << "ERROR:  The number of shrink factors does not match the number of levels."
                      << "\nShrink Factors: " << factors.size() << "\nNumber Of Levels: " << numberOfLevels << "\n\n\n"
                      << std::endl;
+      return EXIT_FAILURE;
+    }
+
+    if (virtualDomainImage.IsNull())
+    {
+      std::cerr << "ERROR: Stage " << currentStageNumber << " ("
+                << this->m_TransformMethods[currentStageNumber].XfrmMethodAsString()
+                << ") has no usable virtual domain image. Point-set-only stages require a non-null fixed mask."
+                << std::endl;
       return EXIT_FAILURE;
     }
 
