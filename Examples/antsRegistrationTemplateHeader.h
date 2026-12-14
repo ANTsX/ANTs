@@ -375,13 +375,15 @@ DoRegistration(typename ParserType::Pointer & parser)
       }
       if (maskOption->GetFunction(l)->GetNumberOfParameters() > 0)
       {
+        typename MaskImageType::Pointer fixedMaskImage = nullptr;
+        typename MaskImageType::Pointer movingMaskImage = nullptr;
         for (unsigned m = 0; m < maskOption->GetFunction(l)->GetNumberOfParameters(); m++)
         {
           std::string                     fname = maskOption->GetFunction(l)->GetParameter(m);
           typename MaskImageType::Pointer maskImage = getCachedMask(fname);
           if (m == 0)
           {
-            regHelper->AddFixedImageMask(maskImage);
+            fixedMaskImage = maskImage;
             if (verbose)
             {
               if (maskImage.IsNotNull())
@@ -396,7 +398,7 @@ DoRegistration(typename ParserType::Pointer & parser)
           }
           else if (m == 1)
           {
-            regHelper->AddMovingImageMask(maskImage);
+            movingMaskImage = maskImage;
             if (verbose)
             {
               if (maskImage.IsNotNull())
@@ -410,12 +412,16 @@ DoRegistration(typename ParserType::Pointer & parser)
             }
           }
         }
+        regHelper->AddFixedImageMask(fixedMaskImage);
+        regHelper->AddMovingImageMask(movingMaskImage);
       }
       else
       {
         std::string                     fname = maskOption->GetFunction(l)->GetName();
         typename MaskImageType::Pointer maskImage = getCachedMask(fname);
+        typename MaskImageType::Pointer nullMovingMask = nullptr;
         regHelper->AddFixedImageMask(maskImage);
+        regHelper->AddMovingImageMask(nullMovingMask);
         if (verbose)
         {
           if (maskImage.IsNotNull())
