@@ -1,0 +1,11 @@
+url_path,views_total,views_unique
+/ANTsX/ANTs,202,155
+/ANTsX/ANTs/releases,137,103
+/antsx/ants,130,101
+/ANTsX/ANTs/wiki,66,64
+/ANTsX/ANTs/wiki/N4BiasFieldCorrection,39,24
+/ANTsX/ANTs/wiki/Compiling-ANTs-on-Linux-and-Mac-OS,39,21
+/ANTsX/ANTs/wiki/Anatomy-of-an-antsRegistration-call,34,29
+/ANTsX/ANTs/pulls,33,29
+/ANTsX/ANTs/blob/main/Scripts/antsRegistrationSyN.sh,31,25
+/ANTsX/ANTs/releases/tag/v2.6.5,26,22
